@@ -3,6 +3,7 @@ package shared
 import (
 	"errors"
 	"reflect"
+	"regexp"
 	"testing"
 	"time"
 
@@ -74,6 +75,18 @@ func TestBuildEventFilter(t *testing.T) {
 			{"type": bson.M{"$regex": primitive.Regex{Pattern: `\(Live\)`, Options: "i"}}},
 			{"genres": bson.M{"$in": []string{"jazz", "rock"}}},
 		}},
+		{name: "sharp s search matches ss and sharp s spellings", query: models.Query{Title: "groß"}, conditions: []bson.M{
+			{"$or": []bson.M{
+				{"title": bson.M{"$regex": primitive.Regex{Pattern: `groß`, Options: "i"}}},
+				{"normalizedTitle": bson.M{"$regex": primitive.Regex{Pattern: `gro(?:ss|[ßẞ])`, Options: "i"}}},
+			}},
+		}},
+		{name: "ss search matches sharp s spellings", query: models.Query{Title: "Großstadtgeflüster"}, conditions: []bson.M{
+			{"$or": []bson.M{
+				{"title": bson.M{"$regex": primitive.Regex{Pattern: `Großstadtgeflüster`, Options: "i"}}},
+				{"normalizedTitle": bson.M{"$regex": primitive.Regex{Pattern: `Gro(?:ss|[ßẞ])stadtgefluster`, Options: "i"}}},
+			}},
+		}},
 		{name: "city without radius", query: models.Query{City: "Berlin.*"}, conditions: []bson.M{city}},
 		{name: "city radius uses first match and takes precedence over coordinates", query: models.Query{City: "Berlin.*", Country: "DE", Radius: 10, Lat: &lat, Lon: &lon}, lookup: true, conditions: []bson.M{
 			{"country": bson.M{"$regex": primitive.Regex{Pattern: "DE", Options: "i"}}}, cityWithRadius,
@@ -137,5 +150,22 @@ func TestBuildEventFilter(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestSharpSSearchMatchesBothSpellings(t *testing.T) {
+	titles := []string{"Grossstadtgeflüster", "Großstadtgeflüster"}
+	queries := []string{"gross", "groß", "GROSS", "Großstadtgeflüster", "grossstadtgeflüster", "GROẞSTADTGEFLÜSTER"}
+	for _, query := range queries {
+		pattern := regexp.MustCompile("(?i)" + normalizedSearchPattern(NormalizeForSearch(query)))
+		for _, title := range titles {
+			// normalizedTitle values indexed before sharp S folding only had
+			// their diacritics removed.
+			for _, normalized := range []string{RemoveDiacritics(title), NormalizeForSearch(title)} {
+				if !pattern.MatchString(normalized) {
+					t.Errorf("query %q (pattern %q) does not match normalized title %q of %q", query, pattern, normalized, title)
+				}
+			}
+		}
 	}
 }
