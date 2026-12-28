@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"strings"
 	"time"
 	"unicode"
 
@@ -34,6 +35,25 @@ func RemoveDiacritics(s string) string {
 	t := transform.Chain(norm.NFD, remover, norm.NFC)
 	result, _, _ := transform.String(t, s)
 	return result
+}
+
+// NormalizeForSearch prepares a string for the normalized search fields. In
+// addition to removing diacritics it folds the German sharp S so that
+// "Großstadtgeflüster" and "Grossstadtgeflüster" normalize to the same text
+// and can be found by the same search term.
+func NormalizeForSearch(s string) string {
+	return strings.NewReplacer("ß", "ss", "ẞ", "SS").Replace(RemoveDiacritics(s))
+}
+
+// sharpSInQuery matches any casing of "ss" in a normalized search term.
+var sharpSInQuery = regexp.MustCompile(`(?i)ss`)
+
+// normalizedSearchPattern returns a regular expression pattern for a
+// normalized search term that matches both the "ss" and the "ß" spelling.
+// Events indexed before sharp S folding still contain "ß" in their
+// normalizedTitle, so both spellings have to be accepted.
+func normalizedSearchPattern(normalized string) string {
+	return sharpSInQuery.ReplaceAllString(regexp.QuoteMeta(normalized), `(?:ss|[ßẞ])`)
 }
 
 func FetchEvents(q models.Query) ([]models.Event, int64, int64, error) {
@@ -128,7 +148,7 @@ func buildEventFilter(q models.Query, lookupCity func(string, string) ([]*models
 
 	// Special handling for title to include normalized search
 	if q.Title != "" {
-		normalizedTitle := RemoveDiacritics(q.Title)
+		normalizedTitle := NormalizeForSearch(q.Title)
 		filter["$and"] = append(filter["$and"].([]bson.M), bson.M{
 			"$or": []bson.M{
 				{
@@ -142,7 +162,7 @@ func buildEventFilter(q models.Query, lookupCity func(string, string) ([]*models
 				{
 					"normalizedTitle": bson.M{
 						"$regex": primitive.Regex{
-							Pattern: regexp.QuoteMeta(normalizedTitle),
+							Pattern: normalizedSearchPattern(normalizedTitle),
 							Options: "i",
 						},
 					},

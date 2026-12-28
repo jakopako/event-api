@@ -94,6 +94,10 @@ All endpoints are prefixed with `/api`.
 | `GET` | `/api/events/:field` | – | Get distinct values for `location`, `city` or `genres` |
 | `POST` | `/api/events/today/slack` | – | Today's events formatted for a Slack slash command |
 
+The `title` filter is case-insensitive, ignores diacritics, and treats the German
+sharp S as equivalent to `ss`: searching for `gross` or `groß` matches both
+"Grossstadtgeflüster" and "Großstadtgeflüster".
+
 ### Notifications – `/api/notifications`
 
 | Method | Path | Auth | Description |

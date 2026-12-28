@@ -40,3 +40,26 @@ func TestRemoveDiacritics(t *testing.T) {
 		})
 	}
 }
+
+func TestNormalizeForSearch(t *testing.T) {
+	tests := []struct {
+		name     string
+		input    string
+		expected string
+	}{
+		{"sharp s is folded to ss", "Großstadtgeflüster", "Grossstadtgefluster"},
+		{"capital sharp s is folded to SS", "GROẞSTADT", "GROSSSTADT"},
+		{"only sharp s", "Straße", "Strasse"},
+		{"sharp s mixed with diacritics", "Süß", "Suss"},
+		{"diacritics are still removed", "Café", "Cafe"},
+		{"text without sharp s is unchanged", "Berlin", "Berlin"},
+		{"empty string", "", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := shared.NormalizeForSearch(tt.input); got != tt.expected {
+				t.Errorf("NormalizeForSearch(%q) = %q; want %q", tt.input, got, tt.expected)
+			}
+		})
+	}
+}

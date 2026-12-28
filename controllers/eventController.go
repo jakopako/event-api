@@ -551,8 +551,8 @@ func validateAndSanitizeEvents(ctx context.Context, events *[]models.Event) (*[]
 		_, offset := event.Date.Zone()
 		event.Offset = offset
 
-		// add normalized title for diacritic-insensitive search
-		event.NormalizedTitle = shared.RemoveDiacritics(event.Title)
+		// add normalized title for diacritic- and sharp-S-insensitive search
+		event.NormalizedTitle = shared.NormalizeForSearch(event.Title)
 
 		// append to validated events
 		validatedEvents = append(validatedEvents, event)
